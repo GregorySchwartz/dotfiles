@@ -649,6 +649,9 @@
                          c-electric-colon c-electric-lt-gt c-electric-slash
                          c-scope-operator))
   (corfu-popupinfo-delay '(0.2 . 1.0))
+  ;; Always select row 1, so the completion preview always has a candidate
+  ;; to show and TAB inserts it.
+  (corfu-preselect 'first)
   )
 
 ;; Add extensions
@@ -718,6 +721,8 @@
 (use-package corfu-prescient :ensure t :after corfu
   :custom
   (corfu-prescient-enable-filtering nil)
+  ;; Sort by prescient even when the capf has its own sort (cape-history etc.)
+  (corfu-prescient-override-sorting t)
   :config
   (corfu-prescient-mode 1)
   )
@@ -794,6 +799,9 @@
     "Tell prescient about the candidate just inserted from the preview."
     (prescient-remember (thing-at-point 'symbol t)))
   (advice-add 'completion-preview-insert :after #'my-completion-preview-remember)
+
+  ;; Keep the preview in step with Corfu (orderless + prescient).
+  (load-file "~/Nextcloud/emacs/completion/completion.el")
   :custom
   ;; https://www.johnsigman.com/projects/emacs_config/
   (completion-preview-minimum-symbol-length 1)    ;; Like corfu-auto-prefix
