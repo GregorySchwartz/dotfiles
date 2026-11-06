@@ -39,6 +39,13 @@
 
   (general-auto-unbind-keys)
   (general-evil-setup)
+
+  ;; "kj" leaves insert state
+  (general-imap "k"
+                (general-key-dispatch 'self-insert-command
+                  :name my-kj-self-insert-command
+                  :timeout 0.10
+                  "j" 'evil-normal-state))
   )
 
 ;; Startup
@@ -348,24 +355,24 @@
   )
 
 ;; "kj" leaves insert state; "k" is shown immediately, not after the delay
-(use-package evil-escape
-  :ensure t
-  :after evil
-  :config
-  (evil-escape-mode 1)
-  ;; Drop the stale completion preview while waiting to see if "j" follows,
-  ;; else it shows in front of the already inserted "k"
-  (add-hook 'pre-command-hook
-            (lambda () (when (and (bound-and-true-p completion-preview-active-mode)
-                                  (evil-escape-p))
-                         (completion-preview-active-mode -1)))
-            -50)
-  :custom
-  (evil-escape-key-sequence "kj" "Evil escape sequence.")
-  (evil-escape-delay 0.25 "More delay between key presses.")
-  ;; Only in insert state (not visual state or the minibuffer)
-  (evil-escape-inhibit-functions (list (lambda () (not (evil-insert-state-p)))))
-  )
+;; (use-package evil-escape
+;;   :ensure t
+;;   :after evil
+;;   :config
+;;   (evil-escape-mode 1)
+;;   ;; Drop the stale completion preview while waiting to see if "j" follows,
+;;   ;; else it shows in front of the already inserted "k"
+;;   (add-hook 'pre-command-hook
+;;             (lambda () (when (and (bound-and-true-p completion-preview-active-mode)
+;;                                   (evil-escape-p))
+;;                          (completion-preview-active-mode -1)))
+;;             -50)
+;;   :custom
+;;   (evil-escape-key-sequence "kj" "Evil escape sequence.")
+;;   (evil-escape-delay 0.25 "More delay between key presses.")
+;;   ;; Only in insert state (not visual state or the minibuffer)
+;;   (evil-escape-inhibit-functions (list (lambda () (not (evil-insert-state-p)))))
+;;   )
 
 ;; For commenting lines
 (use-package evil-commentary
@@ -686,8 +693,11 @@
   :defer t
   :custom
   (completion-styles '(orderless basic) "Completion style.")
-  ;; For TRAMP etc.
-  (completion-category-overrides '((file (styles partial-completion)))))
+  ;; For TRAMP etc.  The sort makes completion-preview match Corfu's order
+  ;; (pcomplete in eshell otherwise sorts newest-file-first for the preview).
+  (completion-category-overrides
+   '((file (styles partial-completion)
+           (cycle-sort-function . prescient-completion-sort)))))
 
 (use-package vertico
   :ensure t
@@ -776,6 +786,7 @@
   (add-to-list 'completion-preview-commands 'org-self-insert-command)
   (add-to-list 'completion-preview-commands 'org-delete-backward-char)
   (add-to-list 'completion-preview-commands 'evil-delete-backward-char-and-join)
+  (add-to-list 'completion-preview-commands 'my-kj-self-insert-command)
   ;; Optional: disable preview when doing certain operations
   (add-hook 'before-save-hook #'completion-preview-hide)
 
@@ -1034,6 +1045,21 @@
 (use-package org
   :ensure t
   :defer t
+  :preface
+  (defun org-table-insert-cell-push-down ()
+    "Insert an empty cell at point, shifting this cell and those below it down."
+    (interactive)
+    (org-table-check-inside-data-field)
+    (let* ((col (org-table-current-column))
+           (line (org-table-current-line))
+           (last (seq-count #'listp (org-table-to-lisp))))
+      (org-table-goto-line last)
+      (org-table-insert-row t)
+      (cl-loop for i from (1+ last) above line
+               do (org-table-put i col (org-table-get (1- i) col)))
+      (org-table-put line col "" t)
+      (org-table-goto-line line)
+      (org-table-goto-column col)))
   :general
   (my-leader-def
    :states '(normal visual)
@@ -1044,6 +1070,8 @@
     "tl" #'org-toggle-link-display
     ;; Insert tag
     "it" #'org-set-tags-command
+    ;; Insert empty table cell, shifting column down
+    "ir" #'org-table-insert-cell-push-down
   )
   (:states 'normal
    :keymaps 'org-mode-map
