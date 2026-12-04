@@ -5,12 +5,12 @@
 
 if [ -z "$3" ]
 then
-  filterId=".[] | select(.app_id | test(\$k2)) | .id"
-  filterWorkspace=".[] | select(.app_id | test(\$k2)) | .workspace_id"
+  filterId=".[] | select((.app_id // \"\") | test(\$k2)) | .id"
+  filterWorkspace=".[] | select((.app_id // \"\") | test(\$k2)) | .workspace_id"
   arg3="NA"
 else
-  filterId=".[] | select(.app_id | test(\$k2)) | select(.title | test(\$k3)) | .id"
-  filterWorkspace=".[] | select(.app_id | test(\$k2)) | select(.title | test(\$k3)) | .workspace_id"
+  filterId=".[] | select((.app_id // \"\") | test(\$k2)) | select((.title // \"\") | test(\$k3)) | .id"
+  filterWorkspace=".[] | select((.app_id // \"\") | test(\$k2)) | select((.title // \"\") | test(\$k3)) | .workspace_id"
   arg3="$3"
 fi
 

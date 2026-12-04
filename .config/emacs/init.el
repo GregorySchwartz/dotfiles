@@ -21,6 +21,15 @@
   (custom-file "~/.emacs.d/emacs-custom.el")
   )
 
+;; Fix lag on PGTK backend (until fixed?)
+(use-package emacs
+  :config
+  (when (display-graphic-p)
+    (when (boundp 'pgtk-wait-for-event-timeout)
+      (setq pgtk-wait-for-event-timeout 0.001
+            pgtk-use-im-context nil)))
+)
+
 ;; Get paths from shell
 (use-package exec-path-from-shell
   :ensure t
@@ -169,6 +178,8 @@
   :custom
   (frame-resize-pixelwise t "Original size in pixels.")
   (dabbrev-upcase-means-case-search t "Case sensitive completion.")
+  (dabbrev-case-replace nil "Keep candidates' original case (cape-dabbrev/M-/).")
+  (dabbrev-case-distinction nil "Offer every case variant (LaTeX and latex).")
   :custom
   ;; Pixel scroll mode
   (pixel-scroll-mode t)
@@ -538,6 +549,23 @@
   (LaTeX-mode . TeX-source-correlate-mode)  ; Jump to place in pdf file
   )
 
+;; Language server for LaTeX: completion with documentation for commands and
+;; citation keys.  Pin texlab (Emacs's default tries digestif first, which
+;; does not complete citation keys).
+(use-package eglot
+  :hook (LaTeX-mode . eglot-ensure)
+  :config
+  (add-to-list 'eglot-server-programs '(latex-mode . ("texlab")))
+  ;; Let the other completion sources (e.g. cape-dabbrev for prose words)
+  ;; run when the server has no match.
+  (advice-add 'eglot-completion-at-point :around #'cape-wrap-nonexclusive)
+  :custom
+  ;; No inline inlay hints (texlab's are the label caption after \ref/\zcref
+  ;; and the label number after \label); the caption still shows in the Corfu
+  ;; popup and via Eldoc.
+  (eglot-ignored-server-capabilities '(:inlayHintProvider))
+  )
+
 ;; Pdfs
 (use-package emacs
   :functions pdf-loader-install
@@ -677,7 +705,7 @@
   ;; still list "the" once you've typed "the", and put it first.
   (add-hook 'completion-at-point-functions
             (cape-capf-predicate #'cape-dabbrev
-                                 (lambda (word) (not (equal word (thing-at-point 'symbol t))))))
+                                 (lambda (word) (not (string-equal-ignore-case word (thing-at-point 'symbol t))))))
 
   (add-hook 'completion-at-point-functions #'cape-file)
   (add-hook 'completion-at-point-functions #'cape-elisp-block)
@@ -699,7 +727,7 @@
   ;; For TRAMP etc.  The sort makes completion-preview match Corfu's order
   ;; (pcomplete in eshell otherwise sorts newest-file-first for the preview).
   (completion-category-overrides
-   '((file (styles partial-completion)
+   '((file (styles orderless partial-completion)
            (cycle-sort-function . prescient-completion-sort)))))
 
 (use-package vertico
@@ -1068,6 +1096,13 @@
       (org-table-put line col "" t)
       (org-table-goto-line line)
       (org-table-goto-column col)))
+
+  ;; ox-odt only declares this variable file-locally, so the async
+  ;; export script (lexical-binding) binds it lexically and fails with
+  ;; "void-variable hfy-user-sheet-assoc".  Make it globally special,
+  ;; but leave it unbound so standalone htmlfontify keeps no stale styles.
+  (defvar hfy-user-sheet-assoc nil)
+  (makunbound 'hfy-user-sheet-assoc)
   :general
   (my-leader-def
    :states '(normal visual)
